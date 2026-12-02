@@ -41,7 +41,6 @@ class MobileRegistration:
     client_id: str
     runtime: object = field(repr=False)
     enabled: bool = False
-    backup_router_factory: object = field(default=None, repr=False)
 
 
 class Start(BaseModel):
@@ -63,6 +62,8 @@ class ExchangeCommand(BaseModel):
 
 
 def install_common_mobile(app, registrations=()):
+    # Authentication only: callers must enforce separate product consent.
+    owners = {}
     seen = set()
     for registration in registrations:
         if not registration.enabled:
@@ -75,7 +76,8 @@ def install_common_mobile(app, registrations=()):
                 or runtime.config.policy.client_ids != frozenset({registration.client_id})):
             raise ValueError('Explicit app-scoped common mobile runtime required')
         seen.add(registration.app_id)
-        _install(app, registration)
+        owners[registration.app_id] = _install(app, registration)
+    return owners
 
 
 def _install(app, registration):
@@ -200,11 +202,10 @@ def _install(app, registration):
                 (utc(runtime.now()), row['session_id'], registration.app_id.encode()))
         return Response(status_code=204)
 
-    if registration.backup_router_factory is not None:
-        if registration.app_id != 'neorang_narang':
-            raise ValueError('Neorang backup requires Neorang registration')
-        def backup_owner(request):
-            _, current = identity(bearer(request))
-            return current.account_id
-        app.include_router(registration.backup_router_factory(backup_owner))
     app.include_router(routes)
+
+    def authenticated_owner(request: Request) -> UUID:
+        _, current = identity(bearer(request))
+        return UUID(str(current.account_id))
+
+    return authenticated_owner

@@ -165,12 +165,11 @@ def create_app(config, store, *, provider=None, clock=time.time, backup_store=No
     def health():
         return {'status':'ok','app_id':APP_ID,'authentication_store':'COMMON_POSTGRES','development_only':True}
 
-    factory = None
+    owners = install_common_mobile(app,(MobileRegistration(
+        APP_ID,next(iter(config.policy.client_ids)),runtime,True),))
     if backup_store is not None:
         from app.modules.neorang_narang.cloud_backup import backup_router
-        factory = lambda owner: backup_router(owner, backup_store)
-    install_common_mobile(app,(MobileRegistration(
-        APP_ID,next(iter(config.policy.client_ids)),runtime,True, factory),))
+        app.include_router(backup_router(owners[APP_ID], backup_store))
     return app
 
 

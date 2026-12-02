@@ -115,7 +115,7 @@ def probe(store, config):
             raise ValueError('Common mobile RLS unavailable')
 
 
-def create_app(config, store, *, provider=None, clock=time.time):
+def create_app(config, store, *, provider=None, clock=time.time, backup_store=None):
     if not config.enabled or config.app_id != APP_ID or not isinstance(store, CommonMobileAuthStore):
         raise ValueError('Explicit enabled common Life Diary runtime required')
     runtime = SimpleNamespace(config=config,store=store,provider=provider or Auth0Provider(config),
@@ -139,7 +139,16 @@ def create_app(config, store, *, provider=None, clock=time.time):
     def health():
         return {'status':'ok','app_id':APP_ID,'authentication_store':'COMMON_POSTGRES','development_only':True}
 
-    install_common_mobile(app,(MobileRegistration(APP_ID,next(iter(config.policy.client_ids)),runtime,True),))
+    owners = install_common_mobile(app,(MobileRegistration(APP_ID,next(iter(config.policy.client_ids)),runtime,True),))
+    if backup_store is not None:
+        from app.modules.life_diary.completed_backup_store import CompletedBackupStore
+        from app.modules.life_diary.completed_backup_router import completed_backup_router
+        if not isinstance(backup_store, CompletedBackupStore):
+            raise ValueError('Explicit completed-backup store required')
+        app.include_router(completed_backup_router(
+            authenticated_owner=owners[APP_ID],
+            store=backup_store, enabled=True,
+        ))
     return app
 
 

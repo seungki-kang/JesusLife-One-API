@@ -1,3 +1,13 @@
+## 2026-12-02 main 충돌 통합 후보
+
+최신 main은 install_common_mobile에서 app별 authenticated_owner 함수를 반환한다. 충돌4파일은 main의 내용을 그대로 보존하고 NN create_app은 반환된 owners[APP_ID]로 제품 라우터를 명시적으로 연결한다. MobileRegistration에 NN 전용 callback factory 필드를 다시 추가하지 않는다. Life Diary의 CompletedBackupStore 연결과 main의 설정 테스트 수정은 유지한다.
+
+NN HTTP 테스트는 수동 FastAPI 조립 대신 실제 scripts.neorang_common_cloud.create_app을 사용해 인증/백업/철회 연결을 검사한다. 비교 patch로 main4파일을 복원한 이전 기본 snapshot 기반 격리본에서 68개 실행/64PASS/4SKIP 확인. 최신 main 전체 checkout 및 PC3.14 검사는 아직 NOT_RUN. 실제PG/운영검증도 이번에 실행하지 않음.
+
+Resolve-Merge.ps1은 별도 worktree의 clean df40c78에서만 실행하고, main4파일 blob이 제공 비교본과 같을 때만 merge --no-commit을 시도한다. 예상하지 않은 충돌은 그대로 중단한다. 충돌해결 파일은 스테이징하지만 merge commit/push/DB/서버는 실행하지 않는다. 다음은 PC회귀검사와 전체 staged diff 검토다.
+
+---
+
 ## 2026-12-02 커밋 분리 검토 현황
 
 이 절이 현재 상태이며 아래 11월 후보 설명은 당시 이력이다. 원본 작업 폴더 branch feature/chgo-review-db9039b, HEAD db9039b. CHGO/ChurchOS 변경은 보존하고 별도 worktree에서 common auth+NN 의존성만 구성한다. app/auth0_pc.py CHGO wiring은 대상에서 제외한다.

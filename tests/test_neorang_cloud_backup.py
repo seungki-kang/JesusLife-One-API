@@ -7,9 +7,8 @@ from uuid import uuid4
 import unittest
 
 from fastapi import HTTPException
-from app.modules.neorang_narang.cloud_backup import BackupUpdate, backup_router
+from app.modules.neorang_narang.cloud_backup import BackupUpdate
 from app.modules.neorang_narang.postgres_cloud_backup import PostgresNeorangBackupStore
-from app.core.common_mobile_auth import install_common_mobile
 from tests import test_mobile_app_session_boundary as boundary
 
 ENVELOPE = base64.urlsafe_b64encode(b'x' * 40).decode().rstrip('=')
@@ -107,10 +106,8 @@ class BackupHttpTest(unittest.TestCase):
         self.fixture = fixture
         self.store = SQLiteBackup()
         self.addCleanup(self.store.db.close)
-        # Rebuild actual registration with opt-in factory using fixture runtime.
-        from fastapi import FastAPI
+        # Compose product backup with the app-scoped owner guard returned by common auth.
         from fastapi.testclient import TestClient
-        from app.core.common_mobile_auth import MobileRegistration
         from types import SimpleNamespace
         from tests.test_mobile_app_session_boundary import MemoryStore,NOW
         from app.core.auth0_poc import PocTokenPolicy
@@ -118,11 +115,11 @@ class BackupHttpTest(unittest.TestCase):
         token=record['token']
         runtime=SimpleNamespace(store=MemoryStore('neorang_narang',fixture.records),
             now=lambda:NOW,provider=SimpleNamespace(verify_access=lambda raw,**_:fixture.records[raw]['token']),
-            config=SimpleNamespace(policy=PocTokenPolicy(token.issuer,'urn:synthetic-api',
+            config=SimpleNamespace(enabled=True,app_id='neorang_narang',policy=PocTokenPolicy(token.issuer,'urn:synthetic-api',
                 frozenset({token.client_id}))))
-        app=FastAPI()
-        install_common_mobile(app,[MobileRegistration('neorang_narang',token.client_id,runtime,True,
-            lambda owner:backup_router(owner,self.store))])
+        from scripts.neorang_common_cloud import create_app
+        app=create_app(runtime.config,runtime.store,provider=runtime.provider,
+            clock=runtime.now,backup_store=self.store)
         self.client=TestClient(app);self.addCleanup(self.client.close)
         self.prefix='/api/v1/mobile/neorang-narang'
         self.headers=fixture.headers('neorang_narang')
