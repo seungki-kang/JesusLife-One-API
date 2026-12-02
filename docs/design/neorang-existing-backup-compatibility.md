@@ -1,3 +1,11 @@
+## 2026-12-02 CI 오프라인 설정 fixture 수정
+
+서버6eab63a PR CI: 총443개에서 test_prepare_is_disabled_fresh_keys_and_no_copied_secret 1ERROR/28SKIP. scripts.test_offline은 dotenv.dotenv_values를 {}로 막는데 기존 NN prepare 테스트가 이를 통해 임시합성 설정을 읽어 Invalid common cloud settings로 실패했다. 운영 설정 검사/CI보호를 수정하지 않고 테스트의 cli.dotenv_values만 허용된 임시common/diary 두 경로의 JSON fixture 판독기로 교체한다. 출력도 JSON으로 직접 읽고 두 입력경로 호출을 검증한다. 인접 다른 endpoint 거부 테스트도 같은 판독기를 사용해 빈설정으로 인한 거짓 통과를 막는다. 기존 키생성/비밀미복사/기본비활성/덮어쓰기거부/원본보존/무MySQL assertion 유지.
+
+과거 기본snapshot+비교patch 격리본에서 scripts.test_offline의 환경정리/파일접근/네트워크/DB 보호를 유지한 채 관련8모듈을 실행: 총68개/64PASS/4SKIP exit0. 전체443개 최신main checkout 및 PC3.14는 NOT_RUN. 다음 PC에서 원본명령 python -B -m scripts.test_offline 전체실행. 실제서버/DB/설정/인증코드/워크플로/의존성은 변경하지 않는다.
+
+---
+
 ## 2026-12-02 main 충돌 통합 후보
 
 최신 main은 install_common_mobile에서 app별 authenticated_owner 함수를 반환한다. 충돌4파일은 main의 내용을 그대로 보존하고 NN create_app은 반환된 owners[APP_ID]로 제품 라우터를 명시적으로 연결한다. MobileRegistration에 NN 전용 callback factory 필드를 다시 추가하지 않는다. Life Diary의 CompletedBackupStore 연결과 main의 설정 테스트 수정은 유지한다.

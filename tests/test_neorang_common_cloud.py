@@ -14,7 +14,6 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
-from dotenv import dotenv_values
 from fastapi.testclient import TestClient
 
 from app.core.common_mobile_auth import CommonMobileAuthStore
@@ -70,6 +69,19 @@ class NeorangCloudTest(unittest.TestCase):
             path.write_text(''.join(k+'='+json.dumps(v)+'\n' for k,v in data.items()),encoding='utf-8')
         return paths
 
+    def synthetic_profile_reader(self, common, diary):
+        # The offline runner deliberately disables dotenv globally. Only these
+        # two explicit temporary synthetic fixtures may be read by this test.
+        allowed = {common, diary}
+        def read(path, *, interpolate):
+            self.assertFalse(interpolate)
+            self.assertIn(path, allowed)
+            return {key: json.loads(value) for key, value in (
+                line.split('=', 1)
+                for line in path.read_text(encoding='utf-8').splitlines() if line
+            )}
+        return read
+
     def test_prepare_is_disabled_fresh_keys_and_no_copied_secret(self):
         common,diary = self.source_profiles()
         target_dir = self.root/'target'
@@ -77,9 +89,14 @@ class NeorangCloudTest(unittest.TestCase):
         before = (common.read_bytes(),diary.read_bytes())
         with patch.object(cli,'COMMON_SETTINGS',common),patch.object(ld,'SETTINGS',diary), \
                 patch.object(cli,'DIRECTORY',target_dir),patch.object(cli,'SETTINGS',target), \
+                patch.object(cli,'dotenv_values',side_effect=self.synthetic_profile_reader(common,diary)) as reads, \
                 patch('pymysql.connect') as mysql:
             cli.prepare()
-            result = dotenv_values(target,interpolate=False)
+            result = {key: json.loads(value) for key, value in (
+                line.split('=', 1)
+                for line in target.read_text(encoding='utf-8').splitlines() if line
+            )}
+            self.assertEqual([call.args[0] for call in reads.call_args_list], [common, diary])
             self.assertEqual(result[ENABLED],'0')
             self.assertEqual(result['AUTH0_CLIENT_SECRET'],'')
             self.assertEqual(result['AUTH0_CLIENT_ID'],'')
@@ -97,9 +114,11 @@ class NeorangCloudTest(unittest.TestCase):
         common,diary = self.source_profiles()
         diary.write_text(diary.read_text().replace('synthetic.auth0.com','other.auth0.com'))
         with patch.object(cli,'COMMON_SETTINGS',common),patch.object(ld,'SETTINGS',diary), \
+                patch.object(cli,'dotenv_values',side_effect=self.synthetic_profile_reader(common,diary)) as reads, \
                 patch.object(cli,'write_new') as write:
             with self.assertRaises(ValueError): cli.prepare()
             write.assert_not_called()
+            self.assertEqual([call.args[0] for call in reads.call_args_list], [common, diary])
 
     def test_disabled_profile_does_not_request_password_or_connector(self):
         for action in ('probe','serve'):
