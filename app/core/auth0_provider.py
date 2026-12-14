@@ -18,13 +18,14 @@ from .auth0_poc import OfflineAccessVerifier, _decode, _object, _invalid_constan
 
 
 class Auth0Provider:
-    def __init__(self, config, *, transport=None):
+    def __init__(self, config, *, transport=None, life_diary_callback=None):
         host = urlsplit(config.policy.issuer).hostname or ''
         if not re.fullmatch(r'[a-z0-9][a-z0-9.-]*\.auth0\.com', host):
             raise ValueError('Auth0 public tenant domain required')
         if urlsplit(config.policy.issuer).port not in (None, 443):
             raise ValueError('Invalid Auth0 endpoint')
         self.config, self.transport = config, transport
+        self.life_diary_callback = life_diary_callback
         self._keys, self._loaded, self._lock = {}, -1000, RLock()
 
     def _request(self, method, suffix, **kwargs):
@@ -82,7 +83,11 @@ class Auth0Provider:
 
     def exchange(self, *, code, verifier, nonce_hash, now,
                  redirect_uri='http://127.0.0.1:8000/api/v1/auth/callback/web'):
-        if redirect_uri not in (
+        is_life_diary_callback = (
+            self.life_diary_callback is not None
+            and redirect_uri == self.life_diary_callback
+        )
+        if not is_life_diary_callback and redirect_uri not in (
             'http://127.0.0.1:8000/api/v1/auth/callback/web',
             'http://127.0.0.1:8000/api/v1/auth/callback/android',
             'http://127.0.0.1:8000/api/v1/auth/callback/life-diary/android',
