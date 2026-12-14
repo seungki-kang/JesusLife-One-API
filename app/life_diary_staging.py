@@ -67,6 +67,7 @@ def create_app(environ=None):
 
     from app.auth0_pc import PcRuntime
     from app.core.auth0_poc import PocTokenPolicy
+    from app.core.auth0_provider import Auth0Provider
     from app.core.life_diary_login import Registration, cloud_callback
     from app.core.postgres import PostgresConnectionError, connect_runtime
     from app.core.postgres_mobile_store import PostgresMobileStore
@@ -107,7 +108,12 @@ def create_app(environ=None):
     store = PostgresMobileStore(encryption_key, hmac_key, connector=connect)
     parent = PcRuntime(parent_config, store=store)
     parent.life_diary_registration = Registration(diary_id, enabled=True, callback_uri=callback)
-    parent.life_diary_runtime = PcRuntime(diary_config, store=store, clock=parent.clock)
+    parent.life_diary_runtime = PcRuntime(
+        diary_config,
+        provider=Auth0Provider(diary_config, life_diary_callback=callback),
+        store=store,
+        clock=parent.clock,
+    )
     api = create_one_api(
         life_diary_runtime=parent,
         life_diary_public_origin=origin,
